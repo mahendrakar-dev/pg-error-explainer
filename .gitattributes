@@ -1,0 +1,2 @@
+# Preserve CSV record endings and the newlines inside quoted source excerpts.
+data/error_sites.csv -text -diff
