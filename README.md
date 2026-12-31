@@ -13,6 +13,41 @@ The app can run entirely on your computer. It uses a separate database of
 PostgreSQL error messages and a local AI model through [Ollama](https://ollama.com).
 You can use it without giving it access to the database that raised the error.
 
+## Common PostgreSQL errors
+
+These screenshots show the first part of each explanation. Copy a message
+into the app to see likely causes, checks, and suggested fixes.
+
+### Duplicate key (`23505`)
+
+```text
+ERROR: duplicate key value violates unique constraint "users_email_key"
+```
+
+![The app matches 23505 to nbtinsert.c and explains that another user already has this email address.](docs/screenshots/duplicate-key.png)
+
+<details>
+<summary><strong>Missing table (42P01)</strong></summary>
+
+```text
+ERROR: relation "orders" does not exist
+```
+
+![The app shows three source locations for 42P01 and explains that PostgreSQL cannot find the orders table or view.](docs/screenshots/missing-table.png)
+
+</details>
+
+<details>
+<summary><strong>Required column received NULL (23502)</strong></summary>
+
+```text
+ERROR: null value in column "email" of relation "users" violates not-null constraint
+```
+
+![The app matches 23502 to execMain.c and explains that the users table requires an email address.](docs/screenshots/not-null.png)
+
+</details>
+
 ## How it works
 
 1. The Next.js server checks your text against patterns from PostgreSQL source code.
