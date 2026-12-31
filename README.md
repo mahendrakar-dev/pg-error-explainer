@@ -13,38 +13,67 @@ The app can run entirely on your computer. It uses a separate database of
 PostgreSQL error messages and a local AI model through [Ollama](https://ollama.com).
 You can use it without giving it access to the database that raised the error.
 
-## Common PostgreSQL errors
+## PostgreSQL security and server errors
 
-These screenshots show the first part of each explanation. Copy a message
-into the app to see likely causes, checks, and suggested fixes.
+Copy any message into the app to try it. Each screenshot shows the matching
+PostgreSQL source and the start of the explanation.
 
-### Duplicate key (`23505`)
+### Row-level security blocks a write (`42501`)
 
 ```text
-ERROR: duplicate key value violates unique constraint "users_email_key"
+ERROR: new row violates row-level security policy for table "tasks"
 ```
 
-![The app matches 23505 to nbtinsert.c and explains that another user already has this email address.](docs/screenshots/duplicate-key.png)
+A user can have permission to insert into `tasks` and still fail the
+[row-level policy check](https://www.postgresql.org/docs/current/sql-createpolicy.html).
+Check which policies apply to the current role and whether the proposed row
+satisfies their `WITH CHECK` conditions.
+
+![The app traces the rejected row to the security check in execMain.c.](docs/screenshots/row-level-security.png)
 
 <details>
-<summary><strong>Missing table (42P01)</strong></summary>
+<summary><strong>Database shutdown blocks a new connection (57P03)</strong></summary>
 
 ```text
-ERROR: relation "orders" does not exist
+FATAL: the database system is shutting down
 ```
 
-![The app shows three source locations for 42P01 and explains that PostgreSQL cannot find the orders table or view.](docs/screenshots/missing-table.png)
+[PostgreSQL rejects the connection](https://github.com/postgres/postgres/blob/4e088f2/src/backend/tcop/backend_startup.c#L345)
+because shutdown is underway. Check the server log at the time of the failed
+connection to see what triggered the shutdown.
+
+![The app matches the shutdown message to cannot_connect_now in backend_startup.c.](docs/screenshots/shutdown.png)
 
 </details>
 
 <details>
-<summary><strong>Required column received NULL (23502)</strong></summary>
+<summary><strong>No shared buffer available for reuse (53000)</strong></summary>
 
 ```text
-ERROR: null value in column "email" of relation "users" violates not-null constraint
+ERROR: could not find an unpinned shared buffer
 ```
 
-![The app matches 23502 to execMain.c and explains that the users table requires an email address.](docs/screenshots/not-null.png)
+A pin keeps a buffer in use. [The buffer manager](https://github.com/postgres/postgres/blob/4e088f2/src/backend/storage/buffer/freelist.c#L274)
+found every buffer pinned when it checked. This message alone cannot tell
+you whether increasing `shared_buffers` would help.
+
+![The app traces the failed search for an unpinned shared buffer to freelist.c.](docs/screenshots/shared-buffers.png)
+
+</details>
+
+<details>
+<summary><strong>Background worker slots exhausted (53400)</strong></summary>
+
+```text
+ERROR: out of background worker slots
+```
+
+The same message appears in two places in this PostgreSQL revision.
+[REPACK](https://github.com/postgres/postgres/blob/4e088f2/src/backend/commands/repack.c#L3934)
+raises an error, while the [logical replication launcher](https://github.com/postgres/postgres/blob/4e088f2/src/backend/replication/logical/launcher.c#L565)
+logs a warning. Both point to `max_worker_processes` as the limit to check.
+
+![The app lists both repack.c and launcher.c for the background worker limit.](docs/screenshots/background-workers.png)
 
 </details>
 
